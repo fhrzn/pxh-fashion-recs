@@ -66,7 +66,7 @@ const GREETING_LINES = [
   { text: "Hi, I'm Lisa! Welcome in, let's find you something you'll love.", emotion: "joy", intensity: "high" },
   { text: "What are you looking for today?", emotion: "curiosity", intensity: "neutral" },
 ];
-const ORDER_THANKS = { text: "Your order is placed! Thanks for shopping with me.", emotion: "joy", intensity: "high" };
+const ORDER_THANKS = { text: "Thank you for your purchase! Your order is placed.", emotion: "joy", intensity: "high" };
 const FAILURE_REPLY = "Sorry, I couldn't reach the stylist just then.";
 const RATE_LIMIT_REPLY = "That's a lot of messages. Give me a minute.";
 const PRESENTER_UNAVAILABLE_REPLY =
@@ -438,7 +438,6 @@ function renderCart() {
 }
 
 function setCartOpen(open) {
-  if (!open && reviewing) leaveReview();
   cartPanel.hidden = !open;
   cartBtn.setAttribute("aria-expanded", String(open));
   (open ? document.getElementById("cart-close") : cartBtn).focus();
@@ -450,13 +449,8 @@ document.getElementById("cart-clear").addEventListener("click", () => {
   cartFocus = "close";
   updateCart([]);
 });
-// Checkout opens the review at once, then the stylist confirms it aloud.
-cartCheckoutBtn.addEventListener("click", () => {
-  if (!openReview()) return;
-  send("I'd like to check out.");
-});
-cartBackBtn.addEventListener("click", leaveReview);
-cartPlaceBtn.addEventListener("click", async () => {
+/** The shopper clicked to buy what the cart shows: empty it, and Lisa says thank you. */
+async function completeOrder() {
   if (!cart.length) return;
   stopBtn.click(); // cut off the avatar if she is still reading the order out
   appendMessage("note", placeOrder());
@@ -470,7 +464,13 @@ cartPlaceBtn.addEventListener("click", async () => {
     holdMic(false);
     console.error(`Stylist: order thanks failed: ${err.message}`);
   }
-});
+}
+
+// The cart is on screen when it is clicked, so the click is the confirmation.
+// The voice route (ask, review, "yes") reaches the same end through applyCheckout.
+cartCheckoutBtn.addEventListener("click", completeOrder);
+cartPlaceBtn.addEventListener("click", completeOrder);
+cartBackBtn.addEventListener("click", leaveReview);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !cartPanel.hidden) setCartOpen(false);
 });
