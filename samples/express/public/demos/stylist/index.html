@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lisa | AI Stylist</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- The avatar fills the whole viewport. Its scene is transparent (the
+         server resolves one, see /api/config), so the page background shows
+         through behind it. The header and the chat panel float above. -->
+    <div id="stage" class="stage">
+      <sv-presenter></sv-presenter>
+      <!-- Removed on PRESENTER_STATUS: Ready. -->
+      <div id="stage-loading" class="stage-loading" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <!-- Shown instead when start() rejects or the stage fails. The actual
+           reason goes only to console.error. -->
+      <div id="stage-failure" class="stage-error" hidden>
+        <p id="stage-error"></p>
+        <a class="btn" href="">Try again</a>
+      </div>
+    </div>
+
+    <!-- Shown on PRESENTER_STATUS: Ready. Browsers allow audio only after a click,
+         so the avatar cannot greet on page load: this click is what lets it. -->
+    <button id="start-btn" class="btn start" type="button" hidden>Say hi to Lisa</button>
+
+    <header class="topbar">
+      <div class="brand">
+        <strong>Lisa</strong>
+        <span>Your personal fashion guide</span>
+      </div>
+      <div class="controls">
+        <button
+          id="cart-btn"
+          class="ghost"
+          type="button"
+          aria-expanded="false"
+          aria-controls="cart"
+        >
+          Cart <span id="cart-count" class="badge" hidden>0</span>
+        </button>
+        <button id="frame-btn" class="ghost" type="button">Half body</button>
+        <button id="stop-btn" class="ghost" type="button">Stop</button>
+        <button
+          id="sound-btn"
+          class="ghost"
+          type="button"
+          aria-pressed="false"
+        >
+          Sound on
+        </button>
+      </div>
+    </header>
+
+    <!-- Hidden until PRESENTER_STATUS reports Ready. Sending the first message
+         is the user gesture that unlocks audio — see app.js.
+         data-view="chat": the conversation fills the column.
+         data-view="picks": the chat collapses to its input bar and the
+         recommended products float above it. -->
+    <div id="side" class="side" data-view="chat" hidden>
+      <!-- What the avatar says, in its own bubble above the products. -->
+      <p id="reply-bubble" class="panel reply"></p>
+      <section id="picks" class="panel picks" aria-label="Recommended products">
+        <div id="picks-grid" class="products"></div>
+      </section>
+      <aside id="chat" class="panel chat">
+        <div class="chat-head">
+          <!-- Chat: the mic is off. Voice: the mic listens between replies and
+               each sentence is sent (and logged) like a typed message. -->
+          <div id="mode" class="mode" role="radiogroup" aria-label="Input mode" data-mic="off">
+            <button type="button" role="radio" aria-checked="true" data-mode="chat">
+              Chat
+            </button>
+            <button type="button" role="radio" aria-checked="false" data-mode="voice">
+              Voice
+            </button>
+          </div>
+          <button id="chat-toggle" class="ghost" type="button" hidden>
+            Show picks
+          </button>
+        </div>
+        <ul id="chat-log" class="chat-log" aria-live="polite"></ul>
+        <div id="chips" class="chips"></div>
+        <form id="chat-form" class="chat-form">
+          <input
+            id="chat-input"
+            class="chat-input"
+            type="text"
+            autocomplete="off"
+            placeholder="Describe what you're looking for…"
+            aria-label="Message"
+          />
+          <button id="send-btn" class="btn" type="submit">Send</button>
+        </form>
+      </aside>
+    </div>
+
+    <!-- The cart sits over the chat column. Its contents live in the browser
+         (localStorage): there is no checkout, it is for reviewing what you liked. -->
+    <aside id="cart" class="panel cart" aria-label="Shopping cart" hidden>
+      <div class="chat-head">
+        <span>Your cart <span id="cart-title-count"></span></span>
+        <button id="cart-close" class="ghost" type="button">Close</button>
+      </div>
+      <p id="cart-empty" class="cart-empty">
+        Nothing here yet. Add the pieces you like from the recommendations.
+      </p>
+      <ul id="cart-list" class="cart-list"></ul>
+      <div id="cart-foot" class="cart-foot" hidden>
+        <div class="cart-total">
+          <span>Subtotal</span><strong id="cart-subtotal">¥0</strong>
+        </div>
+        <button id="cart-clear" class="ghost" type="button">Clear cart</button>
+      </div>
+    </aside>
+    <p id="cart-status" class="sr-only" role="status"></p>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,630 @@
+:root {
+  color-scheme: dark;
+  --bg: #121316;
+  --glow: #232a3a;
+  --panel: rgba(28, 30, 36, 0.78);
+  --surface: #23262d;
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #f1f3f6;
+  --muted: #9aa3b2;
+  --accent: #8aa4ff;
+  --panel-width: 380px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(
+      ellipse at 50% 35%,
+      var(--glow),
+      transparent 70%
+    ),
+    var(--bg);
+  color: var(--text);
+  font:
+    15px/1.5 ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* ── Stage: the avatar, full viewport, centred ─────────────────────────── */
+
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+sv-presenter {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.stage-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.stage-loading span {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.stage-loading span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.stage-loading span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-loading span {
+    animation: none;
+  }
+}
+.stage-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* ── Top bar ───────────────────────────────────────────────────────────── */
+
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 1.25rem clamp(1rem, 3vw, 2rem);
+  pointer-events: none;
+}
+.topbar > * {
+  pointer-events: auto;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+}
+.brand strong {
+  font-size: 1.1rem;
+}
+.brand span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.controls {
+  display: flex;
+  gap: 0.5rem;
+}
+.ghost {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ── Chat panel, right side ────────────────────────────────────────────── */
+
+.side {
+  position: fixed;
+  z-index: 1;
+  top: 4.5rem;
+  right: clamp(1rem, 3vw, 2rem);
+  bottom: 1.5rem;
+  width: var(--panel-width);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+}
+.chat {
+  flex: 1;
+  min-height: 0;
+}
+.chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.chat-head .ghost {
+  padding: 0.15rem 0.7rem;
+  font-size: 0.78rem;
+}
+
+/* Chat / Voice switch. The dot on Voice pulses while the mic is open. */
+.mode {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.mode button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.mode button[aria-checked="true"] {
+  background: var(--accent);
+  color: #0c1022;
+  font-weight: 600;
+}
+.mode button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mode[data-mic="on"] button[data-mode="voice"]::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #e5484d;
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+@keyframes mic-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Picks view: the products take the column, the chat shrinks to head + input. */
+.picks {
+  display: block;
+  flex: 0 1 auto; /* hugs its cards; the chat bar stays at the bottom */
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+}
+.reply {
+  flex: none;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.side[data-view="chat"] .picks,
+.side[data-view="chat"] .reply {
+  display: none;
+}
+.side[data-view="picks"] .chat {
+  flex: none;
+  margin-top: auto;
+}
+.side[data-view="picks"] .chat-log,
+.side[data-view="picks"] .chips {
+  display: none;
+}
+.chat-log {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.msg {
+  max-width: 88%;
+  padding: 0.55rem 0.8rem;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.msg--user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: #0c1022;
+}
+.msg--assistant {
+  align-self: flex-start;
+  background: var(--surface);
+}
+.msg--note {
+  align-self: center;
+  padding: 0.25rem 0.75rem;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.msg--error {
+  align-self: flex-start;
+  background: rgba(255, 99, 99, 0.14);
+  color: #ffb4b4;
+}
+
+/* ── Product cards ─────────────────────────────────────────────────────── */
+
+.products {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+.product {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+.product:hover {
+  border-color: var(--accent);
+}
+.product-img {
+  aspect-ratio: 4 / 5;
+  width: 100%;
+  object-fit: cover;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.4rem;
+  background: #3a3f4a;
+  font-size: 0.7rem;
+  color: #fff;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.7), 0 0 8px rgba(0, 0, 0, 0.5);
+  text-transform: capitalize;
+}
+.product-body {
+  padding: 0.5rem 0.6rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.product-name {
+  font-size: 0.8rem;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.product-meta {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ── Suggestions and input ─────────────────────────────────────────────── */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0 1rem 0.6rem;
+}
+.chips:empty {
+  display: none;
+}
+.chip {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--accent);
+}
+.chat-form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  font: inherit;
+}
+.chat-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.chat-input:disabled {
+  opacity: 0.6;
+}
+.btn {
+  background: var(--accent);
+  color: #0c1022;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.start {
+  position: fixed;
+  left: 50%;
+  bottom: 12vh;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 0.8rem 1.6rem;
+  font-size: 1.05rem;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Smaller screens ───────────────────────────────────────────────────── */
+
+/* Not enough room to centre the avatar behind the panel: keep it in the space
+   the panel leaves. */
+@media (max-width: 1100px) and (min-width: 821px) {
+  .stage {
+    right: calc(var(--panel-width) + 3rem);
+  }
+}
+/* Phone: avatar on top, chat as a sheet underneath. */
+@media (max-width: 820px) {
+  .stage {
+    bottom: 55dvh;
+  }
+  .side {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 55dvh;
+    padding: 0 0.5rem 0.5rem;
+  }
+}
+
+/* ── Shopping cart ─────────────────────────────────────────────────────── */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.badge {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin-left: 0.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0c1022;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+}
+.badge.bump {
+  animation: badge-bump 0.35s ease-out;
+}
+@keyframes badge-bump {
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+/* A product card is a link plus its Add button; a button cannot live inside a link. */
+.product-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.product-add {
+  margin: 0 0.6rem 0.6rem;
+  padding: 0.3rem 0.6rem;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.product-add:hover,
+.product-add:focus-visible {
+  background: var(--accent);
+  color: #0c1022;
+}
+
+.cart {
+  background: #1b1d23; /* solid: the chat column behind it must not show through */
+  position: fixed;
+  z-index: 2;
+  top: 4.5rem;
+  right: clamp(1rem, 3vw, 2rem);
+  bottom: 1.5rem;
+  width: var(--panel-width);
+}
+.cart-empty {
+  margin: 0;
+  padding: 1.25rem 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.cart-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-y: auto;
+  list-style: none;
+}
+.cart-item {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 0.6rem;
+  align-items: start;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.cart-item .product-img {
+  width: 56px;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 0;
+  text-shadow: none;
+}
+.cart-item-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+.cart-item-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+a.cart-item-name:hover {
+  text-decoration: underline;
+}
+.cart-item-meta {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.cart-item-end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+.qty {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.qty button,
+.cart-remove {
+  background: transparent;
+  color: var(--text);
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.qty button {
+  width: 1.7rem;
+  height: 1.6rem;
+  border-radius: 999px;
+}
+.qty button:hover,
+.cart-remove:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+.qty output {
+  min-width: 1.5rem;
+  font-size: 0.82rem;
+  text-align: center;
+}
+.cart-remove {
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.cart-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+.cart-total {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.cart-total strong {
+  color: var(--text);
+  font-size: 1.1rem;
+}
+@media (max-width: 820px) {
+  .cart {
+    top: auto;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: auto;
+    height: 55dvh;
+  }
+}

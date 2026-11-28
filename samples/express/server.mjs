@@ -1,6 +1,8 @@
 import express from "express";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { createStylistHandler } from "./stylist.mjs";
+import { createTtsHandler, ttsConfigured } from "./tts.mjs";
 
 // ── Config ──────────────────────────────────────────────────
 
@@ -806,7 +808,7 @@ app.get("/api/health", async (_req, res) => {
   });
 });
 
-// GET /api/config → { mock, chat, presenterUrl, fixedTarget, chatbotId,
+// GET /api/config → { mock, chat, tts, presenterUrl, fixedTarget, chatbotId,
 //                     appManagedChatbotPrefix, subscriptionUrl }.
 // Cheap to poll: `chat` reports the presence of LLM_API_KEY, never the key, and
 // resolveEmbedConfig()'s catalog lookup is memoized. No field says whether a
@@ -823,6 +825,7 @@ app.get(
     res.json({
       mock: USE_MOCK,
       chat: Boolean(process.env.LLM_API_KEY),
+      tts: ttsConfigured(),
       presenterUrl: PRESENTER_URL,
       fixedTarget: target,
       chatbotId,
@@ -1317,6 +1320,17 @@ app.post("/api/chat", async (req, res) => {
       .json({ error: "LLM upstream unreachable", message: String(err) });
   }
 });
+
+// POST /api/stylist — the fashion RAG route, see stylist.mjs.
+// Request: { messages: [{ role, content }] } · Returns: { reply_text, products }
+app.post(
+  "/api/stylist",
+  createStylistHandler({ validate: chatPayloadError }),
+);
+
+// POST /api/tts — ElevenLabs speech for the stylist, see tts.mjs.
+// Request: { text } · Returns: audio/mpeg
+app.post("/api/tts", createTtsHandler());
 
 // ── Start ──────────────────────────────────────────────────────────────────
 
