@@ -100,10 +100,10 @@
     </div>
 
     <!-- The cart sits over the chat column. Its contents live in the browser
-         (localStorage): there is no checkout, it is for reviewing what you liked. -->
+         (localStorage). Checkout is a demo: it reviews the order, then empties the cart. -->
     <aside id="cart" class="panel cart" aria-label="Shopping cart" hidden>
       <div class="chat-head">
-        <span>Your cart <span id="cart-title-count"></span></span>
+        <span><span id="cart-title">Your cart</span> <span id="cart-title-count"></span></span>
         <button id="cart-close" class="ghost" type="button">Close</button>
       </div>
       <p id="cart-empty" class="cart-empty">
@@ -114,7 +114,13 @@
         <div class="cart-total">
           <span>Subtotal</span><strong id="cart-subtotal">¥0</strong>
         </div>
-        <button id="cart-clear" class="ghost" type="button">Clear cart</button>
+        <div class="cart-actions">
+          <button id="cart-clear" class="ghost" type="button">Clear cart</button>
+          <button id="cart-back" class="ghost" type="button" hidden>Keep shopping</button>
+          <button id="cart-checkout" class="btn" type="button">Checkout</button>
+          <button id="cart-place" class="btn" type="button" hidden>Place order</button>
+        </div>
+        <p id="cart-demo" class="cart-demo" hidden>Demo store: no payment is taken.</p>
       </div>
     </aside>
     <p id="cart-status" class="sr-only" role="status"></p>

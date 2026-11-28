@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   MAX_QTY,
   addItem,
+  cartSignature,
   countItems,
   formatCents,
   parseStored,
@@ -116,5 +117,20 @@ describe("parseStored", () => {
       { product_id: "2", price: 5, currency: "<b>", qty: 1 },
     ]));
     assert.deepEqual(cart.map((i) => i.currency), ["USD", "JPY"]);
+  });
+});
+
+describe("cartSignature", () => {
+  it("is the same for the same lines and quantities, in any order", () => {
+    const a = addItem(addItem([], jacket), shirt);
+    const b = addItem(addItem([], shirt), jacket);
+    assert.equal(cartSignature(a), cartSignature(b));
+  });
+
+  it("changes with a quantity, a line, or an empty cart", () => {
+    const a = addItem(addItem([], jacket), shirt);
+    assert.notEqual(cartSignature(a), cartSignature(addItem(a, shirt)));
+    assert.notEqual(cartSignature(a), cartSignature(removeItem(a, "2")));
+    assert.equal(cartSignature([]), "");
   });
 });

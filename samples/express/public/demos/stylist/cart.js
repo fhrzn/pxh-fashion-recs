@@ -55,6 +55,10 @@ const cents = (price) => Math.round(price * 100);
 
 export const lineCents = (item) => cents(item.price) * item.qty;
 export const subtotalCents = (items) => items.reduce((sum, item) => sum + lineCents(item), 0);
+/** Which lines and quantities a cart holds, as one string: two carts are the same order when it matches. */
+export const cartSignature = (items) =>
+  items.map((item) => `${item.product_id}:${item.qty}`).sort().join(",");
+
 /** The currency a cart is in: its first line's (a catalog has one). */
 export const cartCurrency = (items) => items[0]?.currency ?? DEFAULT_CURRENCY;
 

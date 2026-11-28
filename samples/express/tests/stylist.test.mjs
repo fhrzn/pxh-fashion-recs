@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   cartActionsOf,
+  checkoutOf,
   contextPrompt,
   fromResponsesOutput,
   runStylist,
@@ -306,7 +307,7 @@ describe("sanitizeContext", () => {
     const out = sanitizeContext({ shown: [{ product_id: "1; drop" }, null, "x", { product_id: "ok-1", name: "A" }], cart: "nope" });
     assert.deepEqual(out.shown.map((p) => p.product_id), ["ok-1"]);
     assert.deepEqual(out.cart, []);
-    assert.deepEqual(sanitizeContext(undefined), { shown: [], cart: [] });
+    assert.deepEqual(sanitizeContext(undefined), { reviewing: false, shown: [], cart: [] });
   });
 
   it("caps the lists", () => {
@@ -331,6 +332,19 @@ describe("contextPrompt", () => {
     const text = contextPrompt({ shown: [], cart: [] });
     assert.match(text, /no products shown/);
     assert.match(text, /\(empty\)/);
+    assert.match(text, /Cart total: none/);
+    assert.match(text, /Order review: not open/);
+  });
+
+  it("states the cart total and whether the order review is open", () => {
+    const cart = [
+      { product_id: "9", name: "Shirt", price: 4950, currency: "JPY", qty: 2 },
+      { product_id: "7", name: "Cap", price: 1980, currency: "JPY", qty: 1 },
+    ];
+    const open = contextPrompt({ shown: [], cart, reviewing: true });
+    assert.match(open, /Cart total: 11880 JPY for 3 pieces/);
+    assert.match(open, /Order review: open/);
+    assert.match(contextPrompt({ shown: [], cart }), /Order review: not open/);
   });
 });
 
@@ -360,10 +374,47 @@ describe("cartActionsOf", () => {
     assert.deepEqual(run([{ action: "remove", product_id: "9" }]), [{ action: "remove", product_id: "9" }]);
   });
 
+  it("removes some pieces of a line when a quantity is given", () => {
+    assert.deepEqual(run([{ action: "remove", product_id: "9", quantity: 2 }]), [{ action: "remove", product_id: "9", quantity: 2 }]);
+    assert.equal(run([{ action: "remove", product_id: "9", quantity: 99 }])[0].quantity, 10);
+    assert.equal("quantity" in run([{ action: "remove", product_id: "9", quantity: "x" }])[0], false);
+  });
+
   it("ignores anything that is not a list of actions", () => {
     assert.deepEqual(run(undefined), []);
     assert.deepEqual(run("add 5"), []);
     assert.deepEqual(run([{ action: "buy", product_id: "5" }, null]), []);
+  });
+});
+
+describe("checkoutOf", () => {
+  const cart_actions = [{ action: "add", product_id: "5", quantity: 1 }];
+
+  const full = { cart: [{ product_id: "9" }] };
+
+  it("passes a review through whatever the state", () => {
+    assert.equal(checkoutOf("review", { context: { ...full, reviewing: false } }), "review");
+    assert.equal(checkoutOf("review", { context: { ...full, reviewing: true }, cart_actions }), "review");
+  });
+
+  it("has no checkout for an empty cart, unless something is being added right now", () => {
+    assert.equal(checkoutOf("review", { context: { cart: [], reviewing: false } }), null);
+    assert.equal(checkoutOf("place", { context: { cart: [], reviewing: true } }), null);
+    assert.equal(checkoutOf("review", { context: { cart: [], reviewing: false }, cart_actions }), "review");
+  });
+
+  it("places only when the shopper is looking at this cart and it did not change this turn", () => {
+    assert.equal(checkoutOf("place", { context: { ...full, reviewing: true } }), "place");
+  });
+
+  it("turns a place into a review when no review was open, or the cart changed", () => {
+    assert.equal(checkoutOf("place", { context: { ...full, reviewing: false } }), "review");
+    assert.equal(checkoutOf("place", { context: { ...full, reviewing: true }, cart_actions }), "review");
+  });
+
+  it("ignores anything else", () => {
+    assert.equal(checkoutOf(undefined, { context: { ...full, reviewing: true } }), null);
+    assert.equal(checkoutOf("pay now", { context: { ...full, reviewing: true } }), null);
   });
 });
 
@@ -396,5 +447,18 @@ describe("cart in runStylist", () => {
       search: async () => ({}),
     });
     assert.deepEqual(out.cart_actions, []);
+    assert.equal(out.checkout, null);
+  });
+
+  it("returns the checkout step, downgrading a place nobody reviewed", async () => {
+    const ask = (checkout, reviewing) =>
+      runStylist(user, {
+        llm: scriptedLlm({ role: "assistant", tool_calls: [call("respond", { reply_text: "Okay.", checkout })] }),
+        search: async () => ({}),
+        context: { shown: [], cart: [{ product_id: "9", name: "Shirt", price: 10, currency: "JPY", qty: 1 }], reviewing },
+      });
+    assert.equal((await ask("review", false)).checkout, "review");
+    assert.equal((await ask("place", true)).checkout, "place");
+    assert.equal((await ask("place", false)).checkout, "review");
   });
 });

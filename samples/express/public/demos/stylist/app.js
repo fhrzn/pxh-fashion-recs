@@ -11,6 +11,7 @@ import {
   addItem,
   countItems,
   cartCurrency,
+  cartSignature,
   formatCents,
   formatPrice,
   lineCents,
@@ -44,7 +45,13 @@ const modeEl = document.getElementById("mode");
 const cartBtn = document.getElementById("cart-btn");
 const cartCount = document.getElementById("cart-count");
 const cartPanel = document.getElementById("cart");
+const cartTitle = document.getElementById("cart-title");
 const cartTitleCount = document.getElementById("cart-title-count");
+const cartClearBtn = document.getElementById("cart-clear");
+const cartBackBtn = document.getElementById("cart-back");
+const cartCheckoutBtn = document.getElementById("cart-checkout");
+const cartPlaceBtn = document.getElementById("cart-place");
+const cartDemo = document.getElementById("cart-demo");
 const cartList = document.getElementById("cart-list");
 const cartEmpty = document.getElementById("cart-empty");
 const cartFoot = document.getElementById("cart-foot");
@@ -59,6 +66,7 @@ const GREETING_LINES = [
   { text: "Hi, I'm Lisa! Welcome in, let's find you something you'll love.", emotion: "joy", intensity: "high" },
   { text: "What are you looking for today?", emotion: "curiosity", intensity: "neutral" },
 ];
+const ORDER_THANKS = { text: "Your order is placed! Thanks for shopping with me.", emotion: "joy", intensity: "high" };
 const FAILURE_REPLY = "Sorry, I couldn't reach the stylist just then.";
 const RATE_LIMIT_REPLY = "That's a lot of messages. Give me a minute.";
 const PRESENTER_UNAVAILABLE_REPLY =
@@ -212,8 +220,8 @@ function productCard(product) {
 }
 
 // ── Shopping cart ───────────────────────────────────────────────────────────
-// Kept in the browser (localStorage). There is no checkout: the cart is for
-// reviewing what the shopper liked.
+// Kept in the browser (localStorage). Checkout is a demo: nothing is charged.
+// The shopper reviews the order, and placing it empties the cart.
 
 function loadCart() {
   try {
@@ -224,10 +232,20 @@ function loadCart() {
 }
 
 let cart = loadCart();
+let reviewing = false; // the cart panel is showing the order for confirmation
+let reviewedSig = ""; // the cart as the shopper was shown it: placing needs it unchanged
+let lastOrder = null; // { count, total }, shown in the empty cart after an order
 let cartFocus = null; // a re-render drops focus; remember which control to give it back to
+
+const cartSig = () => cartSignature(cart);
+
+/** True only while the shopper is looking at exactly this cart in the review. */
+const confirmable = () => reviewing && cart.length > 0 && cartSig() === reviewedSig;
 
 function updateCart(next) {
   cart = next;
+  if (cart.length) lastOrder = null;
+  else reviewing = false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
   } catch {
@@ -253,6 +271,7 @@ function pageContext() {
   return {
     shown: shown.map(({ product_id, name, price, currency, color_name }) => ({ product_id, name, price, currency, color_name })),
     cart: cart.map(({ product_id, name, price, currency, qty }) => ({ product_id, name, price, currency, qty })),
+    reviewing: confirmable(),
   };
 }
 
@@ -271,8 +290,9 @@ function applyCartActions(actions = []) {
     } else if (action === "remove") {
       const item = cart.find((i) => i.product_id === id);
       if (!item) continue;
-      updateCart(removeItem(cart, id));
-      notes.push(`Removed ${item.name} from your cart`);
+      const left = quantity ? item.qty - quantity : 0; // no quantity: the whole line
+      updateCart(left > 0 ? setQuantity(cart, id, left) : removeItem(cart, id));
+      notes.push(`Removed ${left > 0 ? `${quantity} × ` : ""}${item.name} from your cart`);
     }
   }
   if (notes.length) {
@@ -280,6 +300,44 @@ function applyCartActions(actions = []) {
     bumpCartBadge();
   }
   return notes;
+}
+
+/** Opens the cart as an order to confirm. False when there is nothing to check out. */
+function openReview() {
+  if (!cart.length) return false;
+  reviewing = true;
+  reviewedSig = cartSig();
+  setCartOpen(true);
+  renderCart();
+  return true;
+}
+
+function leaveReview() {
+  reviewing = false;
+  renderCart();
+}
+
+/** Places the order: the demo takes no payment, it empties the cart. Returns its line for the chat. */
+function placeOrder() {
+  const count = countItems(cart);
+  const total = formatCents(subtotalCents(cart), cartCurrency(cart));
+  updateCart([]); // an empty cart also ends the review
+  lastOrder = { count, total };
+  renderCart();
+  bumpCartBadge();
+  cartStatus.textContent = `Order placed: ${count} ${count === 1 ? "item" : "items"}, ${total}.`;
+  return `Order placed: ${count} ${count === 1 ? "item" : "items"}, ${total}`;
+}
+
+/**
+ * The stylist's checkout step, after its cart changes. "place" only counts when
+ * the shopper confirmed this very cart; otherwise they are shown it again.
+ * @returns {string[]} lines for the chat
+ */
+function applyCheckout(step) {
+  if (step === "place" && confirmable()) return [placeOrder()];
+  if (step === "place" || step === "review") openReview();
+  return [];
 }
 
 function qtyButton(label, text, key, onClick) {
@@ -355,9 +413,18 @@ function renderCart() {
   cartCount.textContent = String(count);
   cartCount.hidden = count === 0;
   cartBtn.setAttribute("aria-label", `Cart, ${count} ${count === 1 ? "item" : "items"}`);
+  cartTitle.textContent = reviewing ? "Review your order" : "Your cart";
   cartTitleCount.textContent = count ? `(${count})` : "";
   cartEmpty.hidden = count > 0;
+  cartEmpty.textContent = lastOrder
+    ? `Order placed: ${lastOrder.count} ${lastOrder.count === 1 ? "item" : "items"}, ${lastOrder.total}. Thank you!`
+    : "Nothing here yet. Add the pieces you like from the recommendations.";
   cartFoot.hidden = count === 0;
+  cartClearBtn.hidden = reviewing;
+  cartCheckoutBtn.hidden = reviewing;
+  cartBackBtn.hidden = !reviewing;
+  cartPlaceBtn.hidden = !reviewing;
+  cartDemo.hidden = !reviewing;
   cartSubtotal.textContent = formatCents(subtotalCents(cart), cartCurrency(cart));
   cartList.replaceChildren(...cart.map(cartRow));
   if (cartFocus) {
@@ -371,6 +438,7 @@ function renderCart() {
 }
 
 function setCartOpen(open) {
+  if (!open && reviewing) leaveReview();
   cartPanel.hidden = !open;
   cartBtn.setAttribute("aria-expanded", String(open));
   (open ? document.getElementById("cart-close") : cartBtn).focus();
@@ -381,6 +449,27 @@ document.getElementById("cart-close").addEventListener("click", () => setCartOpe
 document.getElementById("cart-clear").addEventListener("click", () => {
   cartFocus = "close";
   updateCart([]);
+});
+// Checkout opens the review at once, then the stylist confirms it aloud.
+cartCheckoutBtn.addEventListener("click", () => {
+  if (!openReview()) return;
+  send("I'd like to check out.");
+});
+cartBackBtn.addEventListener("click", leaveReview);
+cartPlaceBtn.addEventListener("click", async () => {
+  if (!cart.length) return;
+  stopBtn.click(); // cut off the avatar if she is still reading the order out
+  appendMessage("note", placeOrder());
+  appendMessage("assistant", ORDER_THANKS.text);
+  try {
+    await unlockAudio();
+    holdMic(true);
+    const result = await speak([ORDER_THANKS]);
+    if (!result?.success) holdMic(false);
+  } catch (err) {
+    holdMic(false);
+    console.error(`Stylist: order thanks failed: ${err.message}`);
+  }
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !cartPanel.hidden) setCartOpen(false);
@@ -506,6 +595,9 @@ function setBusy(value) {
   busy = value;
   sendBtn.disabled = value;
   chatInput.disabled = value;
+  // A reply still on its way could contradict an order placed meanwhile.
+  cartCheckoutBtn.disabled = value;
+  cartPlaceBtn.disabled = value;
   if (!value && !voiceMode) chatInput.focus();
   syncMic();
 }
@@ -637,6 +729,7 @@ async function send(text) {
       reply_text: reply,
       follow_up: followUp,
       cart_actions: cartActions,
+      checkout,
       emotion,
       intensity,
       products,
@@ -647,7 +740,7 @@ async function send(text) {
       context: pageContext(),
     });
 
-    const cartNotes = applyCartActions(cartActions);
+    const cartNotes = [...applyCartActions(cartActions), ...applyCheckout(checkout)];
     appendMessage("assistant", reply);
     for (const note of cartNotes) appendMessage("note", note);
     // The model should know it asked, so the question goes into the history now;
