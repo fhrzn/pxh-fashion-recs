@@ -1,6 +1,5 @@
 import express from "express";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { createStylistHandler } from "./stylist.mjs";
 import { createTtsHandler, ttsConfigured } from "./tts.mjs";
 
@@ -603,15 +602,12 @@ const IS_DEV = process.env.NODE_ENV !== "production";
 
 // ── Middleware ─────────────────────────────────────────────────────────────
 
-app.use(express.static("public", { etag: !IS_DEV }));
+// The bare "/" opens the stylist. This sits before express.static, which would
+// otherwise answer with public/index.html (the kit's demo list, still at
+// /index.html); on Vercel the bare "/" is routed to this function, not its CDN.
+app.get("/", (_req, res) => res.redirect(302, "/demos/stylist/"));
 
-// Vercel serves public/** from its CDN and skips express.static, but routes
-// the bare "/" to this function, so hand it the index page explicitly. The
-// `new URL(..., import.meta.url)` form is what Vercel's file tracer follows
-// to bundle the file; locally express.static above answers first.
-app.get("/", (_req, res) => {
-  res.sendFile(fileURLToPath(new URL("./public/index.html", import.meta.url)));
-});
+app.use(express.static("public", { etag: !IS_DEV }));
 
 // ── Admin token ─────────────────────────────────────────────────────────────
 //
